@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>芯片电镀铜填充模拟</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #eee;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        h1 { 
+            text-align: center; 
+            margin-bottom: 20px;
+            background: linear-gradient(90deg, #4facfe, #00f2fe);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .main-content { display: flex; gap: 20px; flex-wrap: wrap; }
+        .canvas-container { flex: 1; min-width: 600px; }
+        .controls { 
+            width: 320px; 
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+        }
+        .control-group { margin-bottom: 20px; }
+        label { 
+            display: block; 
+            margin-bottom: 8px; 
+            font-weight: 500;
+            color: #4facfe;
+        }
+        input[type="range"] { 
+            width: 100%; 
+            margin-bottom: 8px;
+            accent-color: #4facfe;
+        }
+        .value-display { 
+            text-align: right; 
+            font-size: 14px;
+            color: #00f2fe;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            margin: 5px 0;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .btn-primary { 
+            background: linear-gradient(90deg, #4facfe, #00f2fe);
+            color: #1a1a2e;
+        }
+        .btn-danger { 
+            background: linear-gradient(90deg, #ff6b6b, #ee5a5a);
+            color: white;
+        }
+        .btn-secondary {
+            background: rgba(255,255,255,0.1);
+            color: #eee;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        canvas { 
+            background: #0a0a15;
+            border-radius: 10px;
+            border: 2px solid rgba(79, 172, 254, 0.3);
+        }
+        .status-panel {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .status-item:last-child { border-bottom: none; }
+        .status-value { font-weight: bold; color: #00f2fe; }
+        .void-alert {
+            color: #ff6b6b;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .simulation-list {
+            margin-top: 20px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .sim-item {
+            background: rgba(255,255,255,0.05);
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .sim-item:hover { background: rgba(79, 172, 254, 0.2); }
+        .legend {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+        }
+        .legend-color {
+            width: 20px;
+            height: 15px;
+            border-radius: 3px;
+        }
+        .input-text {
+            width: 100%;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(79, 172, 254, 0.3);
+            background: rgba(0,0,0,0.3);
+            color: #eee;
+            margin-bottom: 10px;
+        }
+        .worker-status {
+            padding: 8px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            font-size: 12px;
+            text-align: center;
+        }
+        .worker-status.ready { background: rgba(0, 255, 100, 0.2); color: #00ff64; }
+        .worker-status.running { background: rgba(79, 172, 254, 0.2); color: #4facfe; }
+        .worker-status.error { background: rgba(255, 100, 100, 0.2); color: #ff6464; }
+        .auth-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .auth-container input {
+            flex: 1;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(79, 172, 254, 0.3);
+            background: rgba(0,0,0,0.3);
+            color: #eee;
+        }
+        .auth-container button {
+            width: auto;
+            padding: 8px 15px;
+            margin: 0;
+        }
+        .user-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: rgba(79, 172, 254, 0.1);
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        .user-info span { font-size: 14px; }
+        .login-panel {
+            background: rgba(0,0,0,0.3);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .tab-container {
+            display: flex;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 10px;
+            margin: 0;
+            border-radius: 0;
+            background: rgba(255,255,255,0.05);
+        }
+        .tab-btn.active {
+            background: linear-gradient(90deg, #4facfe, #00f2fe);
+            color: #1a1a2e;
+        }
+        .performance {
+            margin-top: 10px;
+            padding: 10px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔬 芯片电镀铜填充模拟系统</h1>
+        <div class="main-content">
+            <div class="canvas-container">
+                <canvas id="simCanvas" width="800" height="600"></canvas>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #5a5a6e;"></div>
+                        <span>硅衬底</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: linear-gradient(90deg, #87ceeb, #4facfe);"></div>
+                        <span>电镀液</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: linear-gradient(90deg, #cd7f32, #ffd700);"></div>
+                        <span>铜沉积</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #ff6b6b;"></div>
+                        <span>空洞</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: #00ff00;"></div>
+                        <span>添加剂(高浓度)</span>
+                    </div>
+                </div>
+            </div>
+            <div class="controls">
+                <div id="loginPanel" class="login-panel">
+                    <div class="tab-container">
+                        <button id="loginTab" class="tab-btn active" onclick="switchTab('login')">登录</button>
+                        <button id="registerTab" class="tab-btn" onclick="switchTab('register')">注册</button>
+                    </div>
+                    <div id="loginForm">
+                        <div class="control-group">
+                            <label>用户名</label>
+                            <input type="text" id="loginUsername" class="input-text" placeholder="输入用户名">
+                        </div>
+                        <div class="control-group">
+                            <label>密码</label>
+                            <input type="password" id="loginPassword" class="input-text" placeholder="输入密码">
+                        </div>
+                        <button class="btn-primary" onclick="login()">登录</button>
+                    </div>
+                    <div id="registerForm" style="display: none;">
+                        <div class="control-group">
+                            <label>用户名</label>
+                            <input type="text" id="registerUsername" class="input-text" placeholder="输入用户名">
+                        </div>
+                        <div class="control-group">
+                            <label>邮箱</label>
+                            <input type="email" id="registerEmail" class="input-text" placeholder="输入邮箱">
+                        </div>
+                        <div class="control-group">
+                            <label>密码</label>
+                            <input type="password" id="registerPassword" class="input-text" placeholder="输入密码">
+                        </div>
+                        <button class="btn-primary" onclick="register()">注册</button>
+                    </div>
+                </div>
+                
+                <div id="userInfo" class="user-info" style="display: none;">
+                    <span>👤 <span id="usernameDisplay"></span></span>
+                    <button class="btn-secondary" style="width: auto; padding: 5px 10px; margin: 0;" onclick="logout()">退出</button>
+                </div>
+                
+                <div id="simControls" style="display: none;">
+                    <div id="workerStatus" class="worker-status ready">
+                        ⚙️ 仿真引擎: 就绪
+                    </div>
+                    
+                    <div class="control-group">
+                        <label>模拟名称</label>
+                        <input type="text" id="simName" class="input-text" placeholder="输入模拟名称">
+                    </div>
+                    <div class="control-group">
+                        <label>电流密度 (mA/cm²)</label>
+                        <input type="range" id="currentDensity" min="5" max="50" value="20" step="1">
+                        <div class="value-display" id="currentDensityValue">20 mA/cm²</div>
+                    </div>
+                    <div class="control-group">
+                        <label>添加剂浓度 (mol/L)</label>
+                        <input type="range" id="additiveConcentration" min="0.001" max="0.05" value="0.01" step="0.001">
+                        <div class="value-display" id="additiveConcentrationValue">0.010 mol/L</div>
+                    </div>
+                    <div class="control-group">
+                        <label>计算精度 (每批步数)</label>
+                        <input type="range" id="stepsPerBatch" min="1" max="20" value="5" step="1">
+                        <div class="value-display" id="stepsPerBatchValue">5 步/批</div>
+                    </div>
+                    <button class="btn-primary" id="startBtn">▶ 开始模拟</button>
+                    <button class="btn-secondary" id="pauseBtn">⏸ 暂停</button>
+                    <button class="btn-danger" id="resetBtn">↺ 重置</button>
+                    <button class="btn-secondary" id="saveBtn">💾 保存快照</button>
+                    
+                    <div class="status-panel">
+                        <h3 style="margin-bottom: 10px; color: #4facfe;">📊 实时状态</h3>
+                        <div class="status-item">
+                            <span>时间步</span>
+                            <span class="status-value" id="timeStep">0</span>
+                        </div>
+                        <div class="status-item">
+                            <span>填充率</span>
+                            <span class="status-value" id="fillPercentage">0.00%</span>
+                        </div>
+                        <div class="status-item">
+                            <span>平均生长速率</span>
+                            <span class="status-value" id="growthRate">0.00 nm/s</span>
+                        </div>
+                        <div class="status-item">
+                            <span>空洞状态</span>
+                            <span class="status-value" id="voidStatus">无空洞</span>
+                        </div>
+                        <div class="status-item">
+                            <span>前沿点数</span>
+                            <span class="status-value" id="interfaceCount">0</span>
+                        </div>
+                    </div>
+                    
+                    <div class="performance">
+                        <div class="status-item">
+                            <span>UI帧率</span>
+                            <span class="status-value" id="fpsDisplay">60 FPS</span>
+                        </div>
+                        <div class="status-item">
+                            <span>Worker负载</span>
+                            <span class="status-value" id="workerLoad">0%</span>
+                        </div>
+                    </div>
+
+                    <div class="simulation-list">
+                        <h3 style="margin-bottom: 10px; color: #4facfe;">📂 我的模拟</h3>
+                        <div id="simList"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const viaWidth = 120;
+        const viaHeight = 300;
+        const viaX = canvas.width / 2 - viaWidth / 2;
+        const viaY = 100;
+        const resolution = 3;
+        const gridWidth = Math.floor(viaWidth / resolution);
+        const gridHeight = Math.floor(viaHeight / resolution);
+        
+        let phaseField = [];
+        let additiveField = [];
+        let copperIonField = [];
+        let timeStep = 0;
+        let isRunning = false;
+        let currentSimulationId = null;
+        let currentDensity = 20;
+        let additiveConcentration = 0.01;
+        let stepsPerBatch = 5;
+        
+        const FARADAY = 96485;
+        const MOLAR_MASS_CU = 0.06355;
+        const DENSITY_CU = 8960;
+        const BULK_CU_CONCENTRATION = 0.25;
+        
+        let worker = null;
+        let workerReady = false;
+        let currentMetrics = null;
+        let lastFillPercentage = 0;
+        
+        let lastFrameTime = performance.now();
+        let frameCount = 0;
+        let currentFps = 60;
+        
+        let authToken = localStorage.getItem('authToken');
+        let currentUser = null;
+        
+        function initWorker() {
+            if (typeof Worker === 'undefined') {
+                alert('您的浏览器不支持Web Workers，请使用现代浏览器');
+                return false;
+            }
+            
+            try {
+                worker = new Worker('simulation.worker.js');
+                
+                worker.onmessage = function(e) {
+                    const message = e.data;
+                    handleWorkerMessage(message);
+                };
+                
+                worker.onerror = function(error) {
+                    console.error('Worker错误:', error);
+                    updateWorkerStatus('error', `错误: ${error.message}`);
+                };
+                
+                return true;
+            } catch (e) {
+                console.error('无法初始化Worker:', e);
+                return false;
+            }
+        }
+        
+        function handleWorkerMessage(message) {
+            switch (message.type) {
+                case 'initialized':
+                    phaseField = message.phaseField;
+                    additiveField = message.additiveField;
+                    copperIonField = message.copperIonField;
+                    workerReady = true;
+                    updateWorkerStatus('ready', '仿真引擎: 就绪');
+                    draw();
+                    break;
+                    
+                case 'update':
+                    timeStep = message.timeStep;
+                    phaseField = message.phaseField;
+                    additiveField = message.additiveField;
+                    copperIonField = message.copperIonField;
+                    currentMetrics = message.metrics;
+                    
+                    draw();
+                    updateStatus();
+                    break;
+                    
+                case 'complete':
+                    isRunning = false;
+                    updateWorkerStatus('ready', `模拟完成! 填充率: ${message.fillPercentage.toFixed(2)}%`);
+                    document.getElementById('startBtn').disabled = false;
+                    alert('模拟完成! 填充率: ' + message.fillPercentage.toFixed(2) + '%');
+                    break;
+                    
+                case 'paused':
+                    updateWorkerStatus('ready', '仿真引擎: 已暂停');
+                    break;
+                    
+                case 'reset':
+                    phaseField = message.phaseField;
+                    additiveField = message.additiveField;
+                    copperIonField = message.copperIonField;
+                    timeStep = 0;
+                    currentMetrics = message.metrics;
+                    lastFillPercentage = 0;
+                    draw();
+                    updateStatus();
+                    updateWorkerStatus('ready', '仿真引擎: 已重置');
+                    break;
+                    
+                case 'stateLoaded':
+                    draw();
+                    updateStatus();
+                    break;
+                    
+                case 'error':
+                    console.error('Worker内部错误:', message.message);
+                    updateWorkerStatus('error', `错误: ${message.message}`);
+                    break;
+            }
+        }
+        
+        function updateWorkerStatus(status, text) {
+            const el = document.getElementById('workerStatus');
+            el.className = `worker-status ${status}`;
+            el.textContent = text;
+        }
+        
+        function draw() {
+            ctx.fillStyle = '#0a0a15';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = '#5a5a6e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            const electroGradient = ctx.createLinearGradient(viaX, viaY, viaX, viaY + viaHeight);
+            electroGradient.addColorStop(0, '#4facfe');
+            electroGradient.addColorStop(1, '#1e3a5f');
+            ctx.fillStyle = electroGradient;
+            ctx.fillRect(viaX, viaY, viaWidth, viaHeight);
+            
+            ctx.strokeStyle = '#2a2a3e';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(viaX - 2, viaY - 2, viaWidth + 4, viaHeight + 4);
+            
+            for (let j = 0; j < gridHeight; j++) {
+                for (let i = 0; i < gridWidth; i++) {
+                    const x = viaX + i * resolution;
+                    const y = viaY + j * resolution;
+                    
+                    if (phaseField[j] && phaseField[j][i] !== undefined && phaseField[j][i] >= 0.1) {
+                        const intensity = phaseField[j][i];
+                        const r = Math.floor(205 * intensity + 50);
+                        const g = Math.floor(127 * intensity + 30);
+                        const b = Math.floor(50 * intensity);
+                        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+                        ctx.fillRect(x, y, resolution, resolution);
+                    }
+                    
+                    if (phaseField[j] && phaseField[j][i] !== undefined && phaseField[j][i] < 0.8) {
+                        const addLevel = additiveField[j] && additiveField[j][i] !== undefined ? 
+                            additiveField[j][i] / additiveConcentration : 0;
+                        if (addLevel > 0.3) {
+                            ctx.fillStyle = `rgba(0, 255, 0, ${addLevel * 0.3})`;
+                            ctx.fillRect(x, y, resolution, resolution);
+                        }
+                    }
+                }
+            }
+            
+            const voidAnalysis = detectVoidForDisplay();
+            if (voidAnalysis.hasVoid) {
+                const visited = Array(gridHeight).fill(null).map(() => Array(gridWidth).fill(false));
+                const queue = [];
+                
+                for (let i = 0; i < gridWidth; i++) {
+                    if (phaseField[0] && phaseField[0][i] < 0.5) {
+                        queue.push([i, 0]);
+                        visited[0][i] = true;
+                    }
+                }
+                
+                while (queue.length > 0) {
+                    const [x, y] = queue.shift();
+                    const directions = [[-1,0], [1,0], [0,-1], [0,1], [-1,-1], [-1,1], [1,-1], [1,1]];
+                    
+                    for (const [dx, dy] of directions) {
+                        const nx = x + dx;
+                        const ny = y + dy;
+                        
+                        if (nx >= 0 && nx < gridWidth && ny >= 0 && ny < gridHeight && 
+                            !visited[ny][nx] && phaseField[ny][nx] < 0.5) {
+                            visited[ny][nx] = true;
+                            queue.push([nx, ny]);
+                        }
+                    }
+                }
+                
+                ctx.fillStyle = 'rgba(255, 107, 107, 0.6)';
+                for (let j = 0; j < gridHeight; j++) {
+                    for (let i = 0; i < gridWidth; i++) {
+                        if (phaseField[j][i] < 0.5 && !visited[j][i]) {
+                            const x = viaX + i * resolution;
+                            const y = viaY + j * resolution;
+                            ctx.fillRect(x, y, resolution, resolution);
+                        }
+                    }
+                }
+            }
+            
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(viaX, viaY, viaWidth, viaHeight);
+            
+            ctx.fillStyle = '#fff';
+            ctx.font = '14px Arial';
+            ctx.fillText('硅通孔 (TSV)', viaX + viaWidth/2 - 40, viaY - 10);
+            ctx.fillText('↑ 电解液入口', viaX + viaWidth/2 - 50, viaY + 20);
+            
+            ctx.fillStyle = 'rgba(255, 255, 0, 0.8)';
+            ctx.font = '10px Arial';
+            if (currentMetrics && currentMetrics.interfacePointCount > 0) {
+                ctx.fillText(`前沿点数: ${currentMetrics.interfacePointCount}`, viaX + 5, viaY + viaHeight - 5);
+            }
+            
+            updateFps();
+        }
+        
+        function detectVoidForDisplay() {
+            const visited = Array(gridHeight).fill(null).map(() => Array(gridWidth).fill(false));
+            const queue = [];
+            
+            for (let i = 0; i < gridWidth; i++) {
+                if (phaseField[0][i] < 0.5) {
+                    queue.push([i, 0]);
+                    visited[0][i] = true;
+                }
+            }
+            
+            while (queue.length > 0) {
+                const [x, y] = queue.shift();
+                const directions = [[-1,0], [1,0], [0,-1], [0,1], [-1,-1], [-1,1], [1,-1], [1,1]];
+                
+                for (const [dx, dy] of directions) {
+                    const nx = x + dx;
+                    const ny = y + dy;
+                    
+                    if (nx >= 0 && nx < gridWidth && ny >= 0 && ny < gridHeight && 
+                        !visited[ny][nx] && phaseField[ny][nx] < 0.5) {
+                        visited[ny][nx] = true;
+                        queue.push([nx, ny]);
+                    }
+                }
+            }
+            
+            let hasVoid = false;
+            let voidVolume = 0;
+            
+            for (let j = 0; j < gridHeight; j++) {
+                for (let i = 0; i < gridWidth; i++) {
+                    if (i > 0 && i < gridWidth - 1 && j < gridHeight - 1) {
+                        if (phaseField[j][i] < 0.5 && !visited[j][i]) {
+                            voidVolume++;
+                            hasVoid = true;
+                        }
+                    }
+                }
+            }
+            
+            return { hasVoid, voidVolume };
+        }
+        
+        function calculateFillPercentage() {
+            let total = 0;
+            let filled = 0;
+            
+            for (let j = 0; j < gridHeight; j++) {
+                for (let i = 0; i < gridWidth; i++) {
+                    if (i > 0 && i < gridWidth - 1 && j < gridHeight - 1) {
+                        total++;
+                        if (phaseField[j] && phaseField[j][i] >= 0.8) filled++;
+                    }
+                }
+            }
+            
+            return (filled / total) * 100;
+        }
+        
+        function updateStatus() {
+            document.getElementById('timeStep').textContent = timeStep;
+            
+            const fillPct = calculateFillPercentage();
+            document.getElementById('fillPercentage').textContent = fillPct.toFixed(2) + '%';
+            
+            const growthRate = lastFillPercentage > 0 ? 
+                ((fillPct - lastFillPercentage) / (stepsPerBatch || 1)) * 10 : 0;
+            const growthRateNm = growthRate * (currentDensity * 0.001 * MOLAR_MASS_CU) / (2 * FARADAY * DENSITY_CU) * 1e9;
+            document.getElementById('growthRate').textContent = Math.abs(growthRateNm).toFixed(2) + ' nm/s';
+            lastFillPercentage = fillPct;
+            
+            if (currentMetrics) {
+                const voidEl = document.getElementById('voidStatus');
+                if (currentMetrics.hasVoid) {
+                    voidEl.className = 'status-value void-alert';
+                    voidEl.textContent = `检测到 (${currentMetrics.voidVolume.toFixed(0)} px²)`;
+                } else {
+                    voidEl.className = 'status-value';
+                    voidEl.textContent = '无空洞';
+                }
+                
+                document.getElementById('interfaceCount').textContent = currentMetrics.interfacePointCount || 0;
+            }
+        }
+        
+        function updateFps() {
+            frameCount++;
+            const now = performance.now();
+            if (now - lastFrameTime >= 1000) {
+                currentFps = Math.round(frameCount * 1000 / (now - lastFrameTime));
+                document.getElementById('fpsDisplay').textContent = currentFps + ' FPS';
+                
+                const workerLoad = isRunning ? Math.min(100, 50 + stepsPerBatch * 3) : 0;
+                document.getElementById('workerLoad').textContent = workerLoad + '%';
+                
+                frameCount = 0;
+                lastFrameTime = now;
+            }
+        }
+        
+        async function apiRequest(url, options = {}) {
+            const headers = {
+                'Content-Type': 'application/json',
+                ...options.headers
+            };
+            
+            if (authToken) {
+                headers['Authorization'] = `Bearer ${authToken}`;
+            }
+            
+            const response = await fetch(url, {
+                ...options,
+                headers
+            });
+            
+            if (response.status === 401) {
+                logout();
+                throw new Error('认证失败，请重新登录');
+            }
+            
+            return response.json();
+        }
+        
+        function switchTab(tab) {
+            document.getElementById('loginTab').classList.toggle('active', tab === 'login');
+            document.getElementById('registerTab').classList.toggle('active', tab === 'register');
+            document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+            document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+        }
+        
+        async function login() {
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            if (!username || !password) {
+                alert('请输入用户名和密码');
+                return;
+            }
+            
+            try {
+                const result = await apiRequest('/api/auth/login', {
+                    method: 'POST',
+                    body: JSON.stringify({ username, password })
+                });
+                
+                if (result.token) {
+                    authToken = result.token;
+                    currentUser = result.user;
+                    localStorage.setItem('authToken', authToken);
+                    
+                    document.getElementById('loginPanel').style.display = 'none';
+                    document.getElementById('userInfo').style.display = 'flex';
+                    document.getElementById('simControls').style.display = 'block';
+                    document.getElementById('usernameDisplay').textContent = currentUser.username;
+                    
+                    initWorker();
+                    worker.postMessage({
+                        type: 'init',
+                        currentDensity,
+                        additiveConcentration,
+                        resolution,
+                        stepsPerBatch
+                    });
+                    
+                    loadSimulations();
+                } else {
+                    alert(result.error || '登录失败');
+                }
+            } catch (e) {
+                alert('登录错误: ' + e.message);
+            }
+        }
+        
+        async function register() {
+            const username = document.getElementById('registerUsername').value;
+            const email = document.getElementById('registerEmail').value;
+            const password = document.getElementById('registerPassword').value;
+            
+            if (!username || !email || !password) {
+                alert('请填写所有字段');
+                return;
+            }
+            
+            try {
+                const result = await apiRequest('/api/auth/register', {
+                    method: 'POST',
+                    body: JSON.stringify({ username, email, password })
+                });
+                
+                if (result.message) {
+                    alert('注册成功，请登录');
+                    switchTab('login');
+                } else {
+                    alert(result.error || '注册失败');
+                }
+            } catch (e) {
+                alert('注册错误: ' + e.message);
+            }
+        }
+        
+        function logout() {
+            authToken = null;
+            currentUser = null;
+            localStorage.removeItem('authToken');
+            
+            if (worker) {
+                worker.postMessage({ type: 'pause' });
+                worker.terminate();
+                worker = null;
+            }
+            
+            document.getElementById('loginPanel').style.display = 'block';
+            document.getElementById('userInfo').style.display = 'none';
+            document.getElementById('simControls').style.display = 'none';
+            
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+        }
+        
+        function checkAuth() {
+            if (authToken) {
+                apiRequest('/api/auth/me')
+                    .then(result => {
+                        if (result.user) {
+                            currentUser = result.user;
+                            document.getElementById('loginPanel').style.display = 'none';
+                            document.getElementById('userInfo').style.display = 'flex';
+                            document.getElementById('simControls').style.display = 'block';
+                            document.getElementById('usernameDisplay').textContent = currentUser.username;
+                            
+                            initWorker();
+                            worker.postMessage({
+                                type: 'init',
+                                currentDensity,
+                                additiveConcentration,
+                                resolution,
+                                stepsPerBatch
+                            });
+                            
+                            loadSimulations();
+                        }
+                    })
+                    .catch(() => {
+                        localStorage.removeItem('authToken');
+                        authToken = null;
+                    });
+            }
+        }
+        
+        document.getElementById('currentDensity').addEventListener('input', (e) => {
+            currentDensity = parseInt(e.target.value);
+            document.getElementById('currentDensityValue').textContent = currentDensity + ' mA/cm²';
+            if (worker && workerReady) {
+                worker.postMessage({
+                    type: 'updateParams',
+                    currentDensity,
+                    additiveConcentration
+                });
+            }
+        });
+        
+        document.getElementById('additiveConcentration').addEventListener('input', (e) => {
+            additiveConcentration = parseFloat(e.target.value);
+            document.getElementById('additiveConcentrationValue').textContent = additiveConcentration.toFixed(3) + ' mol/L';
+            if (worker && workerReady) {
+                worker.postMessage({
+                    type: 'updateParams',
+                    currentDensity,
+                    additiveConcentration
+                });
+            }
+        });
+        
+        document.getElementById('stepsPerBatch').addEventListener('input', (e) => {
+            stepsPerBatch = parseInt(e.target.value);
+            document.getElementById('stepsPerBatchValue').textContent = stepsPerBatch + ' 步/批';
+            if (worker && workerReady) {
+                worker.postMessage({
+                    type: 'setStepsPerBatch',
+                    stepsPerBatch
+                });
+            }
+        });
+        
+        document.getElementById('startBtn').addEventListener('click', () => {
+            if (worker && workerReady && !isRunning) {
+                isRunning = true;
+                worker.postMessage({ type: 'start' });
+                updateWorkerStatus('running', '仿真引擎: 运行中...');
+                document.getElementById('startBtn').disabled = true;
+            }
+        });
+        
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            if (worker && isRunning) {
+                isRunning = false;
+                worker.postMessage({ type: 'pause' });
+                document.getElementById('startBtn').disabled = false;
+            }
+        });
+        
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            if (worker) {
+                isRunning = false;
+                worker.postMessage({ type: 'reset' });
+                document.getElementById('startBtn').disabled = false;
+            }
+        });
+        
+        document.getElementById('saveBtn').addEventListener('click', async () => {
+            if (!authToken) {
+                alert('请先登录');
+                return;
+            }
+            
+            const name = document.getElementById('simName').value || '未命名模拟';
+            
+            if (!currentSimulationId) {
+                const sim = await apiRequest('/api/simulations', {
+                    method: 'POST',
+                    body: JSON.stringify({ name, current_density: currentDensity, additive_concentration: additiveConcentration })
+                });
+                currentSimulationId = sim.id;
+            }
+            
+            const fillPct = calculateFillPercentage();
+            const metrics = currentMetrics || {
+                hasVoid: false,
+                voidVolume: 0,
+                voidCount: 0,
+                maxVoidVolume: 0,
+                maxVoidDepth: 0,
+                voidPercentage: 0,
+                avgAdditiveConcentration: additiveConcentration,
+                avgCopperIonConcentration: BULK_CU_CONCENTRATION,
+                minCopperIonConcentration: BULK_CU_CONCENTRATION,
+                uniformityIndex: 1,
+                bottomFillPercentage: 0,
+                middleFillPercentage: 0,
+                topFillPercentage: 0,
+                interfacePointCount: 0
+            };
+            
+            await apiRequest('/api/snapshots', {
+                method: 'POST',
+                body: JSON.stringify({
+                    simulation_id: currentSimulationId,
+                    time_step: timeStep,
+                    fill_percentage: fillPct,
+                    has_void: metrics.hasVoid,
+                    void_volume: metrics.voidVolume,
+                    void_count: metrics.voidCount,
+                    max_void_volume: metrics.maxVoidVolume,
+                    max_void_depth: metrics.maxVoidDepth,
+                    void_percentage: metrics.voidPercentage,
+                    avg_additive_concentration: metrics.avgAdditiveConcentration,
+                    avg_copper_ion_concentration: metrics.avgCopperIonConcentration,
+                    min_copper_ion_concentration: metrics.minCopperIonConcentration,
+                    uniformity_index: metrics.uniformityIndex,
+                    bottom_fill_percentage: metrics.bottomFillPercentage,
+                    middle_fill_percentage: metrics.middleFillPercentage,
+                    top_fill_percentage: metrics.topFillPercentage,
+                    interface_point_count: metrics.interfacePointCount,
+                    copper_data: phaseField,
+                    additive_data: additiveField,
+                    copper_ion_data: copperIonField
+                })
+            });
+            
+            alert('快照已保存!');
+            loadSimulations();
+        });
+        
+        async function loadSimulations() {
+            if (!authToken) return;
+            
+            const sims = await apiRequest('/api/simulations');
+            const listEl = document.getElementById('simList');
+            listEl.innerHTML = sims.map(s => `
+                <div class="sim-item" onclick="loadSimulation(${s.id})">
+                    <div><strong>${s.name}</strong></div>
+                    <div>电流: ${s.current_density} mA/cm² | 添加剂: ${s.additive_concentration.toFixed(3)} mol/L</div>
+                    <div style="color: #888; font-size: 10px;">${new Date(s.created_at).toLocaleString()}</div>
+                </div>
+            `).join('');
+        }
+        
+        async function loadSimulation(id) {
+            if (!authToken || !worker) return;
+            
+            const snapshots = await apiRequest(`/api/simulations/${id}/snapshots`);
+            if (snapshots.length > 0) {
+                const last = snapshots[snapshots.length - 1];
+                
+                isRunning = false;
+                worker.postMessage({ type: 'pause' });
+                
+                setTimeout(() => {
+                    worker.postMessage({
+                        type: 'setState',
+                        phaseField: last.copper_data,
+                        additiveField: last.additive_data,
+                        copperIonData: last.copper_ion_data,
+                        timeStep: last.time_step
+                    });
+                    
+                    timeStep = last.time_step;
+                    currentSimulationId = id;
+                    lastFillPercentage = last.fill_percentage;
+                    
+                    setTimeout(() => {
+                        phaseField = last.copper_data;
+                        additiveField = last.additive_data;
+                        copperIonField = last.copper_ion_data || Array(gridHeight).fill(null).map(() => Array(gridWidth).fill(BULK_CU_CONCENTRATION));
+                        
+                        apiRequest(`/api/snapshots/${last.id}/metrics`)
+                            .then(metrics => {
+                                currentMetrics = {
+                                    hasVoid: metrics.has_void,
+                                    voidVolume: metrics.void_volume,
+                                    voidCount: metrics.void_count,
+                                    maxVoidVolume: metrics.max_void_volume,
+                                    maxVoidDepth: metrics.max_void_depth,
+                                    voidPercentage: metrics.void_percentage,
+                                    avgAdditiveConcentration: metrics.avg_additive_concentration,
+                                    avgCopperIonConcentration: metrics.avg_copper_ion_concentration,
+                                    minCopperIonConcentration: metrics.min_copper_ion_concentration,
+                                    uniformityIndex: metrics.uniformity_index,
+                                    bottomFillPercentage: metrics.bottom_fill_percentage,
+                                    middleFillPercentage: metrics.middle_fill_percentage,
+                                    topFillPercentage: metrics.top_fill_percentage,
+                                    interfacePointCount: metrics.interface_point_count
+                                };
+                                draw();
+                                updateStatus();
+                            });
+                    }, 100);
+                }, 100);
+                
+                document.getElementById('startBtn').disabled = false;
+                updateWorkerStatus('ready', '已加载历史模拟');
+            }
+        }
+        
+        window.switchTab = switchTab;
+        window.login = login;
+        window.register = register;
+        window.logout = logout;
+        window.loadSimulation = loadSimulation;
+        
+        checkAuth();
+    </script>
+</body>
+</html>
